@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐾 Cat Feeding Timer</title>
+<style>
+  body { font-family: Arial, sans-serif; text-align: center; background: #fdf6e3; margin: 0; padding: 20px; }
+  h1 { color: #ff9800; }
+  input, select, button {
+    padding: 8px;
+    margin: 5px;
+    font-size: 14px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+  }
+  button { cursor: pointer; }
+  table {
+    margin: 20px auto;
+    border-collapse: collapse;
+    width: 90%;
+  }
+  th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+  }
+  th { background-color: #ff9800; color: white; }
+  tr:nth-child(even) { background-color: #f9f9f9; }
+</style>
+</head>
+<body>
+
+<h1>🐾 Cat Feeding Timer</h1>
+<p>Add a new feeding schedule:</p>
+<input type="text" id="catName" placeholder="Cat Name">
+<input type="datetime-local" id="feedTime">
+<select id="repeatType">
+  <option value="none">One-time</option>
+  <option value="daily">Daily</option>
+  <option value="weekly">Weekly</option>
+</select>
+<button onclick="addSchedule()">Add</button>
+
+<h2>Feeding Schedules</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Cat</th>
+      <th>Next Feeding</th>
+      <th>Repeat</th>
+      <th>Countdown</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="scheduleTable"></tbody>
+</table>
+
+<footer style="margin-top: 30px; font-size: 14px; color: #888;">
+  Powered by Infinite Nexus LLC
+</footer>
+
+<script>
+let schedules = [];
+
+function loadSchedules() {
+  const saved = localStorage.getItem("catSchedules");
+  schedules = saved ? JSON.parse(saved) : [];
+  renderSchedules();
+}
+
+function saveSchedules() {
+  localStorage.setItem("catSchedules", JSON.stringify(schedules));
+}
+
+function addSchedule() {
+  const name = document.getElementById("catName").value.trim();
+  const time = document.getElementById("feedTime").value;
+  const repeat = document.getElementById("repeatType").value;
+
+  if (!name || !time) {
+    alert("Please enter cat name and feeding time.");
+    return;
+  }
+
+  schedules.push({
+    id: Date.now(),
+    name,
+    time: new Date(time).getTime(),
+    repeat
+  });
+
+  saveSchedules();
+  renderSchedules();
+  document.getElementById("catName").value = "";
+  document.getElementById("feedTime").value = "";
+}
+
+function deleteSchedule(id) {
+  schedules = schedules.filter(s => s.id !== id);
+  saveSchedules();
+  renderSchedules();
+}
+
+function notifyUser(catName) {
+  if (Notification.permission === "granted") {
+    new Notification(`🐾 Time to feed ${catName}!`);
+  } else {
+    alert(`🐾 Time to feed ${catName}!`);
+  }
+}
+
+function requestNotificationPermission() {
+  if (Notification.permission !== "granted") {
+    Notification.requestPermission();
+  }
+}
+
+function renderSchedules() {
+  const tbody = document.getElementById("scheduleTable");
+  tbody.innerHTML = "";
+  schedules.forEach(s => {
+    const tr = document.createElement("tr");
+
+    const now = Date.now();
+    let nextTime = s.time;
+
+    if (s.repeat === "daily") {
+      while (nextTime < now) nextTime += 24 * 60 * 60 * 1000;
+    } else if (s.repeat === "weekly") {
+      while (nextTime < now) nextTime += 7 * 24 * 60 * 60 * 1000;
+    }
+
+    const diff = nextTime - now;
+    const hrs = Math.floor(diff / (1000 * 60 * 60));
+    const mins = Math.floor((diff / (1000 * 60)) % 60);
+    const secs = Math.floor((diff / 1000) % 60);
+
+    if (diff <= 0) {
+      notifyUser(s.name);
+      if (s.repeat === "none") {
+        deleteSchedule(s.id);
+      } else {
+        if (s.repeat === "daily") s.time += 24 * 60 * 60 * 1000;
+        if (s.repeat === "weekly") s.time += 7 * 24 * 60 * 60 * 1000;
+        saveSchedules();
+      }
+    }
+
+    tr.innerHTML = `
+      <td>${s.name}</td>
+      <td>${new Date(nextTime).toLocaleString()}</td>
+      <td>${s.repeat}</td>
+      <td>${diff > 0 ? `${hrs}h ${mins}m ${secs}s` : "Now!"}</td>
+      <td><button onclick="deleteSchedule(${s.id})">Delete</button></td>
+    `;
+
+    tbody.appendChild(tr);
+  });
+}
+
+setInterval(renderSchedules, 1000);
+
+window.onload = () => {
+  requestNotificationPermission();
+  loadSchedules();
+};
+</script>
+
+</body>
+</html>
